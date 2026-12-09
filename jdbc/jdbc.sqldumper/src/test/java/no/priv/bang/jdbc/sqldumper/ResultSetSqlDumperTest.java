@@ -114,7 +114,7 @@ class ResultSetSqlDumperTest {
         var dumpedsql = writer.toString();
         assertThat(dumpedsql)
             .startsWith("--liquibase formatted sql")
-            .contains("--changeset sb:saved_albumentries")
+            .contains("--changeset " + changesetId)
             .contains("insert into ALBUMENTRIES (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
             .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null")
             .contains("11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
@@ -155,7 +155,7 @@ class ResultSetSqlDumperTest {
         when(resultset.getMetaData()).thenReturn(emptyMetaData);
         var writer = new StringWriter();
         sqldumper.dumpResultSetAsSql("id", resultset, writer);
-        assertThat(writer.toString().lines()).hasSize(2).containsSequence("--liquibase formatted sql", "--changeset sb:saved_albumentries");
+        assertThat(writer.toString().lines()).hasSize(2).containsSequence("--liquibase formatted sql", "--changeset id");
     }
 
     @SuppressWarnings("removal")
@@ -180,7 +180,7 @@ class ResultSetSqlDumperTest {
         var dumpedsql = Files.readString(tempfile);
         assertThat(dumpedsql)
             .startsWith("--liquibase formatted sql")
-            .contains("--changeset sb:saved_albumentries")
+            .contains("--changeset " + changesetId)
             .contains("insert into ALBUMENTRIES (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
             .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null")
             .contains("11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");

@@ -104,7 +104,8 @@ public class ResultSetSqlDumper {
         try(var bufferedwriter = new BufferedWriter(writer)) {
             bufferedwriter.write("--liquibase formatted sql");
             bufferedwriter.newLine();
-            bufferedwriter.write("--changeset sb:saved_albumentries");
+            bufferedwriter.write("--changeset ");
+            bufferedwriter.write(changesetId);
             bufferedwriter.newLine();
             var columnames = findColumnNames(resultSetToGenerateSqlFor);
             var columntypes = findColumntypes(resultSetToGenerateSqlFor);
