@@ -65,6 +65,7 @@ import liquibase.resource.ResourceAccessor;
 import liquibase.sdk.resource.MockResourceAccessor;
 import no.priv.bang.oldalbum.db.liquibase.OldAlbumLiquibase;
 import no.priv.bang.oldalbum.db.liquibase.test.OldAlbumDerbyTestDatabase;
+import no.priv.bang.osgi.service.mocks.logservice.MockLogService;
 
 class ResultSetSqlDumperTest {
     DataSourceFactory derbyDataSourceFactory = new DerbyDataSourceFactory();
@@ -603,7 +604,9 @@ Second line
 
     private DataSource createOldalbumDbWithData(String dbname) throws Exception {
         var oldalbumDatasource = createDatasource(dbname);
+        var logservice = new MockLogService();
         var oldalbumSchemaAndData = new OldAlbumDerbyTestDatabase();
+        oldalbumSchemaAndData.setLogService(logservice);
         oldalbumSchemaAndData.activate();
         oldalbumSchemaAndData.prepare(oldalbumDatasource);
         return oldalbumDatasource;
