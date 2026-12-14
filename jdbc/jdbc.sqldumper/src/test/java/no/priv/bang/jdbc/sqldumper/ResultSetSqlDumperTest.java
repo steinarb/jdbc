@@ -99,43 +99,53 @@ class ResultSetSqlDumperTest {
 
     @Test
     void testDumpResultSetAsSqlOnOldalbum() throws Exception {
-        var changesetId = "sb:album_paths";
-        var sqldumper = new ResultSetSqlDumper();
-        var oldalbumDatasource = createOldalbumDbWithData("oldalbum");
-        var writer = new StringWriter();
-        var sql = "select * from albumentries";
-        try(var connection = oldalbumDatasource.getConnection()) {
-            try(var statement = connection.createStatement()) {
-                try(var resultset = statement.executeQuery(sql)) {
-                    sqldumper.dumpResultSetAsSql(changesetId, "albumentries", resultset, writer);
+        var logger2 = (Logger) LoggerFactory.getLogger(ResultSetSqlDumper.class);
+        logger2.addAppender(logappender);
+        try {
+            var changesetId = "sb:album_paths";
+            var sqldumper = new ResultSetSqlDumper();
+            var oldalbumDatasource = createOldalbumDbWithData("oldalbum");
+            var writer = new StringWriter();
+            var sql = "select * from albumentries";
+            try (var connection = oldalbumDatasource.getConnection()) {
+                try (var statement = connection.createStatement()) {
+                    try (var resultset = statement.executeQuery(sql)) {
+                        sqldumper.dumpResultSetAsSql(changesetId, "albumentries", resultset, writer, 10);
+                    }
                 }
             }
+
+            assertThat(logappender.list).isNotEmpty()
+                .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+                .containsExactly(
+                    tuple(Level.INFO, "3 batches of 10 rows each written to liquibase changeset for table albumentries")
+                );
+
+            var dumpedsql = writer.toString();
+            assertThat(dumpedsql).startsWith("--liquibase formatted sql").contains("--changeset " + changesetId)
+                .contains(
+                    "insert into albumentries (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
+                .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null").contains(
+                    "11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
+            // Use dumped SQL to populate an empty database and compare with original
+            var restoredOldalbumDatasource = createOldalbumDbWithouthData("oldalbum2");
+            var restoredOldalbumAssertjConnection = AssertDbConnectionFactory.of(restoredOldalbumDatasource).create();
+            var albumentriesBeforeRestore = restoredOldalbumAssertjConnection.table("albumentries").build();
+            assertThat(albumentriesBeforeRestore).exists().isEmpty();
+            var contentByFileName = new HashMap<String, String>();
+            var changelogFilename = "dumproutes.sql";
+            contentByFileName.put(changelogFilename, dumpedsql);
+            setDatabaseContentAsLiquibaseChangelog(restoredOldalbumDatasource,
+                new MockResourceAccessor(contentByFileName), changelogFilename);
+            var albumentriesAfterRestore = restoredOldalbumAssertjConnection.table("albumentries").build();
+            assertThat(albumentriesAfterRestore).exists().hasNumberOfRowsGreaterThan(0);
+            var originalOldalbumAssertjConnection = AssertDbConnectionFactory.of(oldalbumDatasource).create();
+            var originalAlbumEntries = originalOldalbumAssertjConnection.table("albumentries").build();
+            assertThat(albumentriesAfterRestore.getRowsList()).usingRecursiveComparison()
+                .isEqualTo(originalAlbumEntries.getRowsList());
+        } finally {
+            logger2.detachAppender(logappender);
         }
-
-        var dumpedsql = writer.toString();
-        assertThat(dumpedsql)
-            .startsWith("--liquibase formatted sql")
-            .contains("--changeset " + changesetId)
-            .contains("insert into albumentries (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
-            .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null")
-            .contains("11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
-
-        // Use dumped SQL to populate an empty database and compare with original
-        var restoredOldalbumDatasource = createOldalbumDbWithouthData("oldalbum2");
-        var restoredOldalbumAssertjConnection = AssertDbConnectionFactory.of(restoredOldalbumDatasource).create();
-        var albumentriesBeforeRestore = restoredOldalbumAssertjConnection.table("albumentries").build();
-        assertThat(albumentriesBeforeRestore).exists().isEmpty();
-        var contentByFileName = new HashMap<String, String>();
-        var changelogFilename = "dumproutes.sql";
-        contentByFileName.put(changelogFilename, dumpedsql);
-        setDatabaseContentAsLiquibaseChangelog(restoredOldalbumDatasource, new MockResourceAccessor(contentByFileName), changelogFilename);
-        var albumentriesAfterRestore = restoredOldalbumAssertjConnection.table("albumentries").build();
-        assertThat(albumentriesAfterRestore).exists().hasNumberOfRowsGreaterThan(0);
-        var originalOldalbumAssertjConnection = AssertDbConnectionFactory.of(oldalbumDatasource).create();
-        var originalAlbumEntries = originalOldalbumAssertjConnection.table("albumentries").build();
-        assertThat(albumentriesAfterRestore.getRowsList())
-            .usingRecursiveComparison()
-            .isEqualTo(originalAlbumEntries.getRowsList());
     }
 
     @SuppressWarnings("deprecation")
@@ -186,7 +196,7 @@ class ResultSetSqlDumperTest {
         var resultset = mock(ResultSet.class);
         when(resultset.getMetaData()).thenThrow(SQLException.class);
         var nullwriter = Writer.nullWriter();
-        var e = assertThrows(ResultsetSqlDumperException.class, () -> { sqldumper.dumpResultSetAsSql("id", null, resultset, nullwriter);});
+        var e = assertThrows(ResultsetSqlDumperException.class, () -> { sqldumper.dumpResultSetAsSql("id", null, resultset, nullwriter, 300);});
         assertThat(e.getMessage()).startsWith("Error dumping JDBC ResultSet as SQL insert statements");
     }
 
@@ -197,7 +207,7 @@ class ResultSetSqlDumperTest {
         var emptyMetaData = mock(ResultSetMetaData.class);
         when(resultset.getMetaData()).thenReturn(emptyMetaData);
         var writer = new StringWriter();
-        sqldumper.dumpResultSetAsSql("id", null, resultset, writer);
+        sqldumper.dumpResultSetAsSql("id", null, resultset, writer, 300);
         assertThat(writer.toString().lines()).hasSize(2).containsSequence("--liquibase formatted sql", "--changeset id");
     }
 

@@ -36,6 +36,9 @@ import java.util.function.Supplier;
 
 import javax.sql.DataSource;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * <p>A Java class containing methods for dumping a JDBC {@link ResultSet} in various ways:
  * <ul>
@@ -56,6 +59,7 @@ public class ResultSetSqlDumper {
 
     private static final int ESTIMATED_NUMBER_OF_CHARACTERS_NEEDING_ESCAPING = 8;
     private static final String CSV_SEPARATOR = ",";
+    private static final Logger logger = LoggerFactory.getLogger(ResultSetSqlDumper.class);
 
     /***
      * Create an instance of the result set dumper
@@ -99,11 +103,55 @@ public class ResultSetSqlDumper {
      * @param changesetId the id to use on the generated changeset
      * @param resultSetToGenerateSqlFor the JDBC {@link ResultSet} to generate output for
      * @param writer where the liquibase SQL formatted changeset will be written
-     * @deprecated This version tries to find table name from metadata which works in resultsets from PostgreSQL, H2 and derby, but not in resultsets from Oracle or MSSQL. Use {@link #dumpResultSetAsSql(String,String,ResultSet,Writer)} instead
+     * @deprecated This version tries to find table name from metadata which works in resultsets from PostgreSQL, H2 and derby, but not in resultsets from Oracle or MSSQL. Use {@link #dumpResultSetAsSql(String,String,ResultSet,Writer, int)} instead
      */
     @Deprecated
     public void dumpResultSetAsSql(String changesetId, ResultSet resultSetToGenerateSqlFor, Writer writer) {
-        dumpResultSetAsSql(changesetId, null, resultSetToGenerateSqlFor, writer);
+        dumpResultSetAsSql(changesetId, null, resultSetToGenerateSqlFor, writer, 300);
+    }
+
+    /**
+     * Traverse the JDBC {@link ResultSet} {@code
+     * resultSetToGenerateSqlFor} and output an <a
+     * href="https://www.liquibase.com/blog/liquibase-formatted-sql">SQL
+     * formatted liquibase changeset</a> to {@code outputStream} with
+     * a liquibase changeset id given by {@code changesetId}, on the
+     * form "author:id".
+     *
+     * <p>Sample usage:
+     * <pre>
+     *     private void dumpAlbumEntriesAsLiquibaseSql(DataSource oldalbumDatasource, OutputStream outputstream) throws SQLException, IOException {
+     *         var sqldumper = new ResultSetSqlDumper();
+     *         var changesetId = "sb:album_paths";
+     *         var sql = "select * from albumentries";
+     *         try(var connection = oldalbumDatasource.getConnection()) {
+     *             try(var statement = connection.createStatement()) {
+     *                 try(var resultset = statement.executeQuery(sql)) {
+     *                     sqldumper.dumpResultSetAsSql(changesetId, resultset, outputstream);
+     *                 }
+     *             }
+     *         }
+     *     }
+     * </pre>
+     *
+     * <p>Limitations:
+     * <ol>
+     * <li>The select that creates the {@link ResultSet} must be from a single table. I.e. the select cannot be a join between table. The SQL file will be generated but won't be importable</li>
+     * <li>The columns of the {@link ResultSet} can't be of complex types like structs or arrays, only numbers, strings, booleans and dates will work</li>
+     * <li>If an autoincremented key is part of the SQL dump, the counter won't be set right after the import, and there is no portable way of resetting the counter (different RDBMSes does it different ways)</li>
+     * <li>If you are using MSSQL (any version), Oracle prior to 23c or SQLite prior to 3.23.0 and have columns with boolean values in the ResultSet, then the generated SQL won't work for restoring the table, since boolean values are represented as <code>true</code> and <code>false</code> in the generated SQL insert statements.</li>
+     * </ol>
+     *
+     * This function will create batches of 300 rows for each individual insert statements. If adjustment
+     * of batch size is needed use {@link #dumpResultSetAsSql(String, String, ResultSet, Writer, int)}.
+     *
+     * @param changesetId the id to use on the generated changeset
+     * @param tablename the tablename to create insert statements for (will fallback to try finding table name from metadata if null)
+     * @param resultSetToGenerateSqlFor the JDBC {@link ResultSet} to generate output for
+     * @param writer where the liquibase SQL formatted changeset will be written
+     */
+    public void dumpResultSetAsSql(String changesetId, String tablename, ResultSet resultSetToGenerateSqlFor, Writer writer) {
+        dumpResultSetAsSql(changesetId, tablename, resultSetToGenerateSqlFor, writer, 300);
     }
 
     /**
@@ -142,8 +190,11 @@ public class ResultSetSqlDumper {
      * @param tablename the tablename to create insert statements for (will fallback to try finding table name from metadata if null)
      * @param resultSetToGenerateSqlFor the JDBC {@link ResultSet} to generate output for
      * @param writer where the liquibase SQL formatted changeset will be written
+     * @param batchSize the size of the number of rows to insert for each insert statement
      */
-    public void dumpResultSetAsSql(String changesetId, String tablename, ResultSet resultSetToGenerateSqlFor, Writer writer) {
+    public void dumpResultSetAsSql(String changesetId, String tablename, ResultSet resultSetToGenerateSqlFor, Writer writer, int batchSize) {
+        var numberOfBatchesWritten = 0;
+        String tablenameToUse = null;
         try(var bufferedwriter = new BufferedWriter(writer)) {
             bufferedwriter.write("--liquibase formatted sql");
             bufferedwriter.newLine();
@@ -152,21 +203,26 @@ public class ResultSetSqlDumper {
             bufferedwriter.newLine();
             var columnames = findColumnNames(resultSetToGenerateSqlFor);
             var columntypes = findColumntypes(resultSetToGenerateSqlFor);
-            var tablenameToUse = tablename == null ? findTableName(resultSetToGenerateSqlFor) : tablename;
-            if(resultSetToGenerateSqlFor.next()) {
+            tablenameToUse = tablename == null ? findTableName(resultSetToGenerateSqlFor) : tablename;
+            while(resultSetToGenerateSqlFor.next()) {
+                var batchCountdown = batchSize;
                 addInsertStatement(bufferedwriter, tablenameToUse, columnames);
                 addValues(bufferedwriter, resultSetToGenerateSqlFor, columnames, columntypes);
-                while(resultSetToGenerateSqlFor.next()) {
+                while(batchCountdown > 0 && resultSetToGenerateSqlFor.next()) {
                     bufferedwriter.write(",");
                     bufferedwriter.newLine();
                     addValues(bufferedwriter, resultSetToGenerateSqlFor, columnames, columntypes);
+                    --batchCountdown;
                 }
                 bufferedwriter.write(";");
                 bufferedwriter.newLine();
+                ++numberOfBatchesWritten;
             }
         } catch (IOException | SQLException e) {
             throw new ResultsetSqlDumperException("Error dumping JDBC ResultSet as SQL insert statements", e);
         }
+
+        logger.info("{} batches of {} rows each written to liquibase changeset for table {}", numberOfBatchesWritten, batchSize, tablenameToUse);
     }
 
     /**
@@ -204,12 +260,12 @@ public class ResultSetSqlDumper {
      * @param resultSetToGenerateSqlFor the JDBC {@link ResultSet} to generate output for
      * @param outputstream where the liquibase SQL formatted changeset will be written
      * @throws IOException that Java insists can happen on {@code OutputStreamWriter#close()} but can never really happen since it would be caught in called code which turns it into a {@code ResultsetSqlDumperException}
-     * @deprecated Use {@link #dumpResultSetAsSql(String,String,ResultSet, Writer)} instead
+     * @deprecated Use {@link #dumpResultSetAsSql(String,String,ResultSet, Writer, int)} instead
      */
     @Deprecated(since = "1.4.0", forRemoval = true)
     public void dumpResultSetAsSql(String changesetId, ResultSet resultSetToGenerateSqlFor, OutputStream outputstream) throws IOException {
         try(var writer = new OutputStreamWriter(outputstream, StandardCharsets.UTF_8)) {
-            dumpResultSetAsSql(changesetId, null, resultSetToGenerateSqlFor, writer);
+            dumpResultSetAsSql(changesetId, null, resultSetToGenerateSqlFor, writer, 300);
         }
     }
 
