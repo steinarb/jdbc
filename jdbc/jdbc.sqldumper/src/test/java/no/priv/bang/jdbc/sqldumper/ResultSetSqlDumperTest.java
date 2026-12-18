@@ -18,6 +18,7 @@ package no.priv.bang.jdbc.sqldumper;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.assertj.core.api.Assertions.*;
+import static java.sql.Types.*;
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 
 import java.io.StringWriter;
@@ -594,6 +595,15 @@ Second line
         when(resultset.getString(anyString())).thenReturn("Text with \"quotes\" that must be doubled");
         assertThat(dumper.csvQuotedStringOrNull(resultset, "dummy", null)).isEqualTo("\"Text with \"\"quotes\"\" that must be doubled\"");
         assertThat(dumper.csvQuotedStringOrNull(resultset, "dummy", " ")).isEqualTo("\"Text with \"\"quotes\"\" that must be doubled\"");
+    }
+
+    @Test
+    void testColumnTypeIsUnquoted() {
+        var dumper = new ResultSetSqlDumper();
+        assertThat(dumper.columnTypeIsUnquoted(BIGINT)).isTrue();
+        assertThat(dumper.columnTypeIsUnquoted(VARCHAR)).isFalse();
+        assertThat(dumper.columnTypeIsUnquoted(TIMESTAMP)).isFalse();
+        assertThat(dumper.columnTypeIsUnquoted(CHAR)).isFalse(); // Used by MSSQL for GUID, should be quoted
     }
 
     private void setDatabaseContentAsLiquibaseChangelog(DataSource datasource, ResourceAccessor resourceAccessor, String changelogFilename) throws Exception {

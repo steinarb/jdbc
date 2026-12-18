@@ -17,6 +17,7 @@ package no.priv.bang.jdbc.sqldumper;
 
 import static java.lang.Character.toLowerCase;
 import static java.lang.Character.toUpperCase;
+import static java.sql.Types.*;
 import static java.util.Optional.ofNullable;
 
 import java.io.BufferedWriter;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import javax.sql.DataSource;
@@ -60,6 +62,20 @@ public class ResultSetSqlDumper {
     private static final int ESTIMATED_NUMBER_OF_CHARACTERS_NEEDING_ESCAPING = 8;
     private static final String CSV_SEPARATOR = ",";
     private static final Logger logger = LoggerFactory.getLogger(ResultSetSqlDumper.class);
+    private Set<Integer> unquotedColumnTypes = Set.of(
+        TINYINT,
+        SMALLINT,
+        INTEGER,
+        BIGINT,
+        DECIMAL,
+        NUMERIC,
+        REAL,
+        FLOAT,
+        DOUBLE,
+        BOOLEAN,
+        BIT,
+        NULL
+    );
 
     /***
      * Create an instance of the result set dumper
@@ -649,18 +665,20 @@ public class ResultSetSqlDumper {
         var values = new ArrayList<String>();
         for(var columname : columnames) {
             var stringValue = resultset.getString(columname);
-            if (columntypes.get(columname) == Types.VARCHAR) {
-                values.add(quoteStringButNotNull(stringValue));
-            } else if (columntypes.get(columname) == Types.TIMESTAMP && !resultset.wasNull()) {
-                values.add(String.format("'%s'", stringValue));
-            } else {
+            if (columnTypeIsUnquoted(columntypes.get(columname))) {
                 values.add(stringValue);
+            } else {
+                values.add(quoteStringButNotNull(stringValue));
             }
         }
 
         writer.write(" (");
         writer.write(String.join(", ", values));
         writer.write(")");
+    }
+
+    boolean columnTypeIsUnquoted(Integer columnType) {
+        return unquotedColumnTypes.contains(columnType);
     }
 
     private String quoteStringButNotNull(String string) {
