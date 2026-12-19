@@ -221,7 +221,7 @@ public class ResultSetSqlDumper {
             var columntypes = findColumntypes(resultSetToGenerateSqlFor);
             tablenameToUse = tablename == null ? findTableName(resultSetToGenerateSqlFor) : tablename;
             while(resultSetToGenerateSqlFor.next()) {
-                var batchCountdown = batchSize;
+                var batchCountdown = batchSize - 1;
                 addInsertStatement(bufferedwriter, tablenameToUse, columnames);
                 addValues(bufferedwriter, resultSetToGenerateSqlFor, columnames, columntypes);
                 while(batchCountdown > 0 && resultSetToGenerateSqlFor.next()) {
