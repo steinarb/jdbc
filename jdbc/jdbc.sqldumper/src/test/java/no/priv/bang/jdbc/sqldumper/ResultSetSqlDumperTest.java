@@ -123,11 +123,12 @@ class ResultSetSqlDumperTest {
                 );
 
             var dumpedsql = writer.toString();
-            assertThat(dumpedsql).startsWith("--liquibase formatted sql").contains("--changeset " + changesetId)
-                .contains(
-                    "insert into albumentries (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
-                .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null").contains(
-                    "11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
+            assertThat(dumpedsql)
+                .startsWith("--liquibase formatted sql")
+                .contains("--changeset " + changesetId)
+                .contains("insert into albumentries (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
+                .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null")
+                .contains("11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
             // Use dumped SQL to populate an empty database and compare with original
             var restoredOldalbumDatasource = createOldalbumDbWithouthData("oldalbum2");
             var restoredOldalbumAssertjConnection = AssertDbConnectionFactory.of(restoredOldalbumDatasource).create();
@@ -136,13 +137,13 @@ class ResultSetSqlDumperTest {
             var contentByFileName = new HashMap<String, String>();
             var changelogFilename = "dumproutes.sql";
             contentByFileName.put(changelogFilename, dumpedsql);
-            setDatabaseContentAsLiquibaseChangelog(restoredOldalbumDatasource,
-                new MockResourceAccessor(contentByFileName), changelogFilename);
+            setDatabaseContentAsLiquibaseChangelog(restoredOldalbumDatasource, new MockResourceAccessor(contentByFileName), changelogFilename);
             var albumentriesAfterRestore = restoredOldalbumAssertjConnection.table("albumentries").build();
             assertThat(albumentriesAfterRestore).exists().hasNumberOfRowsGreaterThan(0);
             var originalOldalbumAssertjConnection = AssertDbConnectionFactory.of(oldalbumDatasource).create();
             var originalAlbumEntries = originalOldalbumAssertjConnection.table("albumentries").build();
-            assertThat(albumentriesAfterRestore.getRowsList()).usingRecursiveComparison()
+            assertThat(albumentriesAfterRestore.getRowsList())
+                .usingRecursiveComparison()
                 .isEqualTo(originalAlbumEntries.getRowsList());
         } finally {
             logger2.detachAppender(logappender);
@@ -174,11 +175,12 @@ class ResultSetSqlDumperTest {
                 );
 
             var dumpedsql = writer.toString();
-            assertThat(dumpedsql).startsWith("--liquibase formatted sql").contains("--changeset " + changesetId)
-                .contains(
-                    "insert into albumentries (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
-                .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null").contains(
-                    "11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
+            assertThat(dumpedsql)
+                .startsWith("--liquibase formatted sql")
+                .contains("--changeset " + changesetId)
+                .contains("insert into albumentries (ALBUMENTRY_ID, PARENT, LOCALPATH, ALBUM, TITLE, DESCRIPTION, IMAGEURL, THUMBNAILURL, SORT, LASTMODIFIED, CONTENTTYPE, CONTENTLENGTH, REQUIRE_LOGIN, GROUP_BY_YEAR) values")
+                .contains("1, 0, '/', true, 'Picture archive', '', '', '', 0, null, null, null")
+                .contains("11, 4, '/moto/vfr96/acirc3', false, '', 'My VFR 750F at the arctic circle.', 'https://www.bang.priv.no/sb/pics/moto/vfr96/acirc3.jpg', 'https://www.bang.priv.no/sb/pics/moto/vfr96/icons/acirc3.gif', 3, '1996-08-06 18:28:58.0', 'image/jpeg', 57732");
             // Use dumped SQL to populate an empty database and compare with original
             var restoredOldalbumDatasource = createOldalbumDbWithouthData("oldalbum7");
             var restoredOldalbumAssertjConnection = AssertDbConnectionFactory.of(restoredOldalbumDatasource).create();
@@ -187,13 +189,13 @@ class ResultSetSqlDumperTest {
             var contentByFileName = new HashMap<String, String>();
             var changelogFilename = "dumproutes.sql";
             contentByFileName.put(changelogFilename, dumpedsql);
-            setDatabaseContentAsLiquibaseChangelog(restoredOldalbumDatasource,
-                new MockResourceAccessor(contentByFileName), changelogFilename);
+            setDatabaseContentAsLiquibaseChangelog(restoredOldalbumDatasource, new MockResourceAccessor(contentByFileName), changelogFilename);
             var albumentriesAfterRestore = restoredOldalbumAssertjConnection.table("albumentries").build();
             assertThat(albumentriesAfterRestore).exists().hasNumberOfRowsGreaterThan(0);
             var originalOldalbumAssertjConnection = AssertDbConnectionFactory.of(oldalbumDatasource).create();
             var originalAlbumEntries = originalOldalbumAssertjConnection.table("albumentries").build();
-            assertThat(albumentriesAfterRestore.getRowsList()).usingRecursiveComparison()
+            assertThat(albumentriesAfterRestore.getRowsList())
+                .usingRecursiveComparison()
                 .isEqualTo(originalAlbumEntries.getRowsList());
         } finally {
             logger2.detachAppender(logappender);
