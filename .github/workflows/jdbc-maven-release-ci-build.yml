@@ -38,3 +38,8 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           mvn --batch-mode clean deploy -Prelease-sign-artifact -DskipTests -Drevision="${RELEASE_VERSION}"
+
+      - name: Request new release on javadoc.io to trigger update of the docs
+        run: |
+          curl -s -L https://www.javadoc.io/doc/no.priv.bang.jdbc/jdbc.sqldumper/${RELEASE_VERSION}/no/priv/bang/jdbc/sqldumper/index.html
+          curl -s -L https://www.javadoc.io/doc/no.priv.bang.jdbc/jdbc.datasourceproxy/${RELEASE_VERSION}/no/priv/bang/jdbc/datasourceproxy/index.html
